@@ -23,6 +23,7 @@ alpha = 0.6
 # import the model definition
 M = bd.initialize_model(rain_ratio, alpha, run_time, time_step)
 M.run()
+# M.debug_matrix("debug_matrix.csv", state="final")   # or
 M.save_state(directory="steady_state")
 # --------- Create figures and print diagnostic data ---------------#
 """ Some of the tracer and critical depth interval data are not
