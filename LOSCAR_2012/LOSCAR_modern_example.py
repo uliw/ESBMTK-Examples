@@ -21,6 +21,7 @@ Copyright (C), 2024 Ulrich G. Wortmann & Tina Tsan
 """
 
 from __future__ import annotations
+import pathlib as pl
 import typing as tp
 
 if tp.TYPE_CHECKING:
@@ -39,8 +40,6 @@ def initialize_model(high_lat_piston, high_lat_PO4_export, T_surf, T_deep, thc, 
         create_gas_reservoirs_from_excel,
         create_transport_matrix_from_excel,
         create_gas_exchange_connections_from_excel,
-    )
-    from LOSCAR_helper_functions import (
         create_connections_from_flux_list,
         create_weathering_fluxes,
     )
@@ -62,6 +61,7 @@ def initialize_model(high_lat_piston, high_lat_PO4_export, T_surf, T_deep, thc, 
         opt_pH_scale=1,
         opt_buffers_mode=2,  # 1:total, 3:free scale
         debug=debug,
+        isotopes=False,
     )
 
     # -------------------- Set up biogeochemical constants ------------------------ #
@@ -114,10 +114,14 @@ def initialize_model(high_lat_piston, high_lat_PO4_export, T_surf, T_deep, thc, 
     M.high_lat_piston = high_lat_piston
     M.high_lat_PO4_export = high_lat_PO4_export
 
-    fn = "esbmtk/models/LOSCAR_sheets/LOSCAR_sheets.xlsx"
+    import pathlib as pl 
+    import pandas as pd
 
-    cwd: pl.Path = pl.Path.cwd() # get the current working directory
-    fqfn: pl.Path = cwd / fn # get the current working directory
+    
+    # locate the spreadsheet relative to this script, independent of the cwd
+    fn: str = "LOSCAR_sheets.xlsx"
+    cwd :pl.Path = pl.Path.cwd() 
+    fqfn :pl.Path = pl.Path(f"{cwd}/{fn}")
 
     if not fqfn.exists(): # check if file exists  
         raise FileNotFoundError(f"Cannot find file {fqfn}")
@@ -441,8 +445,10 @@ def cs4_pp_helper(M: Model, ocean_names: list) -> None:
 
 if __name__ == "__main__":
 
-    run_time = "10 Myr"
-    time_step = "100 kyr"
+    from esbmtk import data_summaries, carbonate_system_2_pp
+    
+    run_time = "4 Myr"
+    time_step = "100 yr"
     rain_ratio = 6.1
     alpha = 0.3
     debug = False
@@ -457,19 +463,25 @@ if __name__ == "__main__":
     high_lat_PO4_export=1.8
     high_lat_piston= "4.8m/d"
 
-    M_modern = initialize_model(
+    M = initialize_model(
         high_lat_piston, high_lat_PO4_export, 
         T_surf, T_deep, thc, ta, ti, 
         mix_A_H, mix_I_H, mix_P_H, 
         rain_ratio, alpha, run_time, time_step, debug
     )
 
-    M_modern.debug_equations_file = False
-        
-    M_modern.run()
-    #M_modern.save_state("modern_state.pkl")
+    
+    # M.debug_equations_file = False
+    M.rtol = 1.e-4 
+    M.run(method="LSODA")
+    # M.debug_matrix("debug_matrix.csv", state="initial")   # or "final"
+    #M.save_state("modern_state.pkl")
+    M.save_state(directory="steady_state")
 
-    M_modern.plot(M_modern.CO2_At)
+    species_names = [M.DIC, M.TA, M.pH, M.CO3, M.zcc, M.zsat, M.zsnow]
+    box_names = [M.A_db, M.P_db, M.I_db]
+    # pl = data_summaries(M, species_names, box_names)
+    # M.plot(pl)
     
 
      
